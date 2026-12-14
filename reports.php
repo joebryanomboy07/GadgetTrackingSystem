@@ -1,0 +1,12 @@
+<?php require 'boot.php';need('ADMIN');$d=$_GET['d']??date('Y-m-d');$s=q('SELECT * FROM checking_sessions WHERE checking_date=?',[$d])->fetch();
+$r=$s?q("SELECT r.status,r.checked_at,g.gadget_type,g.brand,g.model,g.qr_code,st.complete_name,st.year_level,st.sex,u.full_name mon FROM checking_records r JOIN gadgets g USING(gadget_id) JOIN students st USING(student_id) LEFT JOIN users u ON u.user_id=r.checked_by WHERE r.session_id=? ORDER BY st.complete_name",[$s['session_id']])->fetchAll():[];
+if(isset($_GET['csv'])){header('Content-Type:text/csv');header('Content-Disposition:attachment;filename=report-'.preg_replace('/[^\d-]/','',$d).'.csv');$o=fopen('php://output','w');fputcsv($o,['Date','Student','Year','Sex','Gadget','QR','Status','Time','Checked by']);
+ foreach($r as $x)fputcsv($o,[$d,$x['complete_name'],lbl($x['year_level']),lbl($x['sex']),"$x[brand] $x[model]",$x['qr_code'],$x['status'],$x['checked_at'],$x['mon']]);exit;}
+$n=['SURRENDERED'=>0,'LATE'=>0,'MISSED'=>0];$y=[];foreach($r as $x){$n[$x['status']]++;$y[$x['year_level']][$x['status']]=($y[$x['year_level']][$x['status']]??0)+1;$y[$x['year_level']]['n']=($y[$x['year_level']]['n']??0)+1;}
+$tot=($s&&$s['status']=='OPEN')?(int)q("SELECT COUNT(*) FROM gadgets WHERE status='ACTIVE'")->fetchColumn():count($r);$nc=$tot-array_sum($n);
+audit('Viewed report',$d);head('Daily Report');?>
+<form class=c><input type=date name=d value="<?=h($d)?>"> <button>View</button> <a class=b href="?csv=1&d=<?=h($d)?>">Export CSV</a> <button type=button onclick=print()>Print / PDF</button></form>
+<div class=g><?php foreach(['Total gadgets'=>$tot,'Surrendered'=>$n['SURRENDERED'],'Late'=>$n['LATE'],'Missed'=>$n['MISSED'],'Not checked'=>$nc,'Completion'=>($tot?round(100*($n['SURRENDERED']+$n['LATE'])/$tot).'%':'-')] as $l=>$v)echo "<div class=c>$l<b>$v</b></div>";?></div>
+<h3>Year-level</h3><table><tr><th>Year<th>Gadgets<th>Surrendered<th>Late<th>Missed</tr><?php foreach($y as $k=>$v)echo '<tr><td>'.lbl($k).'<td>'.$v['n'].'<td>'.($v['SURRENDERED']??0).'<td>'.($v['LATE']??0).'<td>'.($v['MISSED']??0);?></table>
+<h3>Records</h3><div class=t><table><tr><th>Student<th>Year<th>Gadget<th>Time<th>Status<th>By</tr><?php foreach($r as $x)echo '<tr><td>'.h($x['complete_name']).'<td>'.lbl($x['year_level']).'<td>'.h("$x[brand] $x[model]").'<td>'.tm($x['checked_at']).'<td>'.badge($x['status']).'<td>'.h($x['mon']);?></table></div>
+<p>Per-student and per-gadget history: use <a href=history.php>History</a> (search by name or QR).</p>

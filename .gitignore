@@ -1,0 +1,21 @@
+
+# Local configuration and secrets
+.env
+.env.*
+config.local.php
+config.php
+
+# Database backups and private data
+*.sql
+*.sql.zip
+
+# Temporary files
+*.log
+*.tmp
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Editor settings
+.vscode/
